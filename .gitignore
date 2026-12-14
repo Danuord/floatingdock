@@ -3,5 +3,7 @@ dist/
 coverage/
 playwright-report/
 test-results/
+.tmp/
+supabase/.temp/
 .env
 .env.*
