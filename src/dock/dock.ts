@@ -535,23 +535,6 @@ async function init() {
     });
   });
 
-  let refreshTimer: number | null = null;
-  function refreshDebounced() {
-    if (refreshTimer !== null) clearTimeout(refreshTimer);
-    refreshTimer = window.setTimeout(() => {
-      refreshTimer = null;
-      void refresh();
-    }, 150);
-  }
-
-  chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== 'local') return;
-    const keyRouters = agenciaActual === 'lomas' ? 'routersLomas' : 'routers';
-    const keyMovs = agenciaActual === 'lomas' ? 'movimientosLomas' : 'movimientos';
-    if (!changes[keyRouters] && !changes[keyMovs]) return;
-    refreshDebounced();
-  });
-
   actualizarOpcionesFiltro();
 
   // 2. Render inmediato con caché local
