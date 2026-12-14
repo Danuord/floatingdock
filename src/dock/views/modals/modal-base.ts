@@ -4,6 +4,8 @@ export interface ModalOptions {
   titulo: string;
   contenido: HTMLElement;
   onAceptar?: () => void | Promise<void>;
+  onCancelar?: () => void;
+  onCerrar?: () => void;
   textoAceptar?: string;
   textoCancelar?: string;
   ocultarFooter?: boolean;
@@ -38,14 +40,20 @@ export function abrirModal(opts: ModalOptions): () => void {
   const footer = document.createElement('div');
   footer.className = 'modal-footer';
 
-  const cerrar = () => overlay.remove();
+  const cerrar = () => {
+    opts.onCerrar?.();
+    overlay.remove();
+  };
 
   if (!opts.ocultarFooter) {
     const btnCancelar = document.createElement('button');
     btnCancelar.type = 'button';
     btnCancelar.className = 'btn-secondary';
     btnCancelar.textContent = opts.textoCancelar ?? 'Cancelar';
-    btnCancelar.addEventListener('click', cerrar);
+    btnCancelar.addEventListener('click', () => {
+      opts.onCancelar?.();
+      cerrar();
+    });
 
     const btnAceptar = document.createElement('button');
     btnAceptar.type = 'button';

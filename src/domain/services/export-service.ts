@@ -64,11 +64,14 @@ function hojaNuevos(routers: Router[], movs: Movimiento[]): any[] {
         AGENCIA: AGENCIA_LABEL[r.agencia],
         UBICACION: r.ubicacion ? UBIC_LABEL[r.ubicacion] : '',
         MOTIVO_USO: r.motivoUso ?? '',
+        FABRICANTE: r.fabricante ?? '',
         TECNOLOGIA: r.tecnologia ?? '',
+        TECNICO: r.tecnicoActual ?? '',
+        SERVICIO: r.motivoUso ?? '',
         FECHA_INGRESO: fmt(r.fechaIngreso),
         FECHA_SALIDA: r.fechaSalida ? fmt(r.fechaSalida) : '',
         CLIENTE_ACTUAL: r.clienteActual ?? '',
-        AGENTE: reg?.usuario ?? '',
+        AGENTE_SALIDA: reg?.usuario ?? '',
       };
     });
 }
@@ -84,16 +87,19 @@ function hojaOptimos(routers: Router[], movs: Movimiento[]): any[] {
       const tecnico = r.tecnicoActual ?? ultimo?.tecnico ?? '';
       return {
         SERIAL: r.serial,
+        LOTE: r.lote ?? '',
         TIPO: TIPO_LABEL[r.tipo],
         ESTADO: r.estado,
         AGENCIA: AGENCIA_LABEL[r.agencia],
         UBICACION: r.ubicacion ? UBIC_LABEL[r.ubicacion] : '',
+        FABRICANTE: r.fabricante ?? '',
         TECNOLOGIA: r.tecnologia ?? '',
-        FECHA_INGRESO: fmt(ultimo?.fecha),
+        FECHA_REGISTRO: fmt(r.fechaIngreso),
         FECHA_SALIDA: r.fechaSalida ? fmt(r.fechaSalida) : '',
         CLIENTE_ACTUAL: r.clienteActual ?? '',
         MOTIVO_USO: r.motivoUso ?? '',
-        AGENTE_REGISTRO: ultimo?.usuario ?? '',
+        SERVICIO: r.motivoUso ?? '',
+        AGENTE_SALIDA: ultimo?.usuario ?? '',
         TECNICO: tecnico,
       };
     });
@@ -103,16 +109,24 @@ function hojaRevisados(routers: Router[], movs: Movimiento[]): any[] {
   const revs = movs.filter(m => m.tipo === 'revision' || m.tipo === 'merma');
   return revs.map(m => {
     const r = routers.find(x => x.serial === m.routerSerial);
+    const retorno = ultimoMov(movs, m.routerSerial, ['retorno']);
     return {
       SERIAL: m.routerSerial,
       TIPO: m.routerTipo ? TIPO_LABEL[m.routerTipo] : '',
       ESTADO: m.resultado === 'optimo' ? 'Óptimo' : 'Merma',
       AGENCIA: r ? AGENCIA_LABEL[r.agencia] : '',
       UBICACION: r && r.ubicacion ? UBIC_LABEL[r.ubicacion] : '',
+      FABRICANTE: r?.fabricante ?? '',
+      LOTE: r?.lote ?? '',
       TECNOLOGIA: r?.tecnologia ?? '',
+      TECNICO: m.tecnico ?? r?.tecnicoActual ?? '',
+      FECHA_RETORNO: retorno ? fmt(retorno.fecha) : '',
+      MOTIVO_RETORNO: retorno?.motivo ?? '',
       FECHA_REVISION: fmt(m.fecha),
       CLIENTE_ACTUAL: r?.clienteActual ?? m.cliente ?? '',
+      DETALLE: m.detalle ?? '',
       CARACTERISTICA_PERDIDA: m.caracteristicaPerdida ?? '',
+      AGENTE_REGISTRO: retorno?.usuario ?? '',
       AGENTE: m.usuario,
     };
   });

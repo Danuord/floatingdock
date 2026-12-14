@@ -76,6 +76,7 @@ export function abrirFiltrosModal(
     contenido: form,
     textoAceptar: 'Aplicar',
     textoCancelar: 'Limpiar',
+    onCancelar: () => onAplicar({}),
     onAceptar: () => {
       const nuevos: FiltrosAplicados = {};
       Object.entries(inputs).forEach(([k, el]) => {

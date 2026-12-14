@@ -109,6 +109,7 @@ export function abrirNuevoModal(
     titulo: 'Agregar router nuevo',
     contenido: form,
     textoAceptar: 'Guardar',
+    onCerrar: () => chrome.storage.onChanged.removeListener(onScannerChange),
     onAceptar: async () => {
       const serial = inputSerial.value.trim();
       if (!serial) { alert('Serial requerido'); return; }

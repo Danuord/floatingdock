@@ -508,7 +508,6 @@ async function init() {
 
   elBtnAgregar.addEventListener('click', agregarRouter);
   elBtnAsignarCliente.addEventListener('click', asignarCliente);
-  elBtnRegistrarSalida.addEventListener('click', registrarSalida);
   elBtnDesasignar.addEventListener('click', desasignarTecnico);
   elBtnRegistrarRevision.addEventListener('click', () => registrarRevision('optimo'));
   elBtnRegistrarMerma.addEventListener('click', () => registrarRevision('merma'));
@@ -1367,6 +1366,8 @@ async function desasignarTecnico() {
 async function registrarRevision(resultado: 'optimo' | 'merma') {
   if (!selectedSerial) return;
   const detalle = elRevisionDetalle.value.trim() || undefined;
+  const fechaInput = elRevisionFecha.value;
+  const fecha = fechaInput ? new Date(fechaInput + 'T12:00:00').getTime() : Date.now();
   const router = routers.find(r => r.serial === selectedSerial);
   if (!router) return;
 
@@ -1393,6 +1394,7 @@ async function registrarRevision(resultado: 'optimo' | 'merma') {
       resultado,
       detalle,
       nuevoTipo,
+      fecha,
       usuario: usuarioActual,
     });
     selectedSerial = null;
