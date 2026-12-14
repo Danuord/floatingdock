@@ -252,6 +252,7 @@ export class RouterService {
     if (params.resultado === 'optimo') {
       router.clienteActual = undefined;
       router.tecnicoActual = undefined;
+      router.motivoUso = undefined;
       if (params.nuevoTipo && params.nuevoTipo !== router.tipo) {
         router.tipo = params.nuevoTipo;
       }
