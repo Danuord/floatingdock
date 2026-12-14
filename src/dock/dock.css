@@ -337,6 +337,45 @@ body {
   letter-spacing: 0.3px;
   border-bottom: 1px solid var(--border);
 }
+.tabla th.th-sortable {
+  padding: 0;
+}
+.th-sort {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 7px 7px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+}
+.th-sort:hover { color: var(--primary-hover); }
+.th-sort:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+.th-sort-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sort-indicator {
+  flex: 0 0 8px;
+  font-size: 8px;
+  line-height: 1;
+  text-align: right;
+  opacity: 0.35;
+}
+.th-sort.activo .sort-indicator { opacity: 1; }
 .tabla td {
   padding: 7px 7px;
   text-align: left;
@@ -1097,7 +1136,6 @@ select:focus {
 }
 .fecha-rango button:hover { color: var(--danger); }
 
-.tabla
 .tabla td,
 .tabla th {
   overflow: hidden;
@@ -1155,5 +1193,11 @@ body.layout-lg .col-p3 {
 
 .tabla th:first-child:not(.col-check),
 .tabla td:first-child:not(.col-check) {
+  padding-left: 14px;
+}
+.tabla th.th-sortable:first-child:not(.col-check) {
+  padding-left: 0;
+}
+.tabla th.th-sortable:first-child:not(.col-check) .th-sort {
   padding-left: 14px;
 }

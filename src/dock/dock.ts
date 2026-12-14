@@ -105,13 +105,32 @@ async function cerrarSesion(): Promise<void> {
 }
 
 // ── Estado ─────────────────────────────────────────────
+type SortDir = 'asc' | 'desc';
+
+interface SortState {
+  key: string;
+  dir: SortDir;
+}
+
+interface TableColumn<T> {
+  key: string;
+  label: string;
+  prioridad: 1 | 2 | 3;
+  value: (row: T) => string;
+  sortValue?: (row: T) => string | number | null | undefined;
+  defaultDir?: SortDir;
+}
+
 let routers: Router[] = [];
+let movimientos: Movimiento[] = [];
 let selectedSerial: string | null = null;
 let currentFilter: EstadoRouter = 'nuevo';
 let currentSearch = '';
 let currentPage = 1;
 let pageSize = 10;
 let usuarioActual = USUARIOS[0] ?? 'Usuario';
+let tablaSort: SortState = { key: 'fechaIngreso', dir: 'desc' };
+let historialSort: SortState = { key: 'fechaRevision', dir: 'desc' };
 
 // ── Helpers ────────────────────────────────────────────
 function formatDate(ts: number): string {
@@ -179,7 +198,6 @@ const elHistPagNext = document.querySelector<HTMLButtonElement>('#hist-pag-next'
 let histPage = 1;
 let histTotal = 0;
 let histPageSize = 10;
-let motivosRetorno = new Map<string, string>();
 const elBarraMultiple = document.querySelector<HTMLDivElement>('#barra-multiple')!;
 const elMultiContador = document.querySelector<HTMLSpanElement>('#multi-contador')!;
 const elBtnEnviarLomasMulti = document.querySelector<HTMLButtonElement>('#btn-enviar-lomas-multi')!;
@@ -508,7 +526,6 @@ async function init() {
 
   elBtnAgregar.addEventListener('click', agregarRouter);
   elBtnAsignarCliente.addEventListener('click', asignarCliente);
-  elBtnRegistrarSalida.addEventListener('click', registrarSalida);
   elBtnDesasignar.addEventListener('click', desasignarTecnico);
   elBtnRegistrarRevision.addEventListener('click', () => registrarRevision('optimo'));
   elBtnRegistrarMerma.addEventListener('click', () => registrarRevision('merma'));
@@ -533,23 +550,6 @@ async function init() {
 
       generarExcel(tipos, routersParaExport, movsParaExport, agenciaActual);
     });
-  });
-
-  let refreshTimer: number | null = null;
-  function refreshDebounced() {
-    if (refreshTimer !== null) clearTimeout(refreshTimer);
-    refreshTimer = window.setTimeout(() => {
-      refreshTimer = null;
-      void refresh();
-    }, 150);
-  }
-
-  chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== 'local') return;
-    const keyRouters = agenciaActual === 'lomas' ? 'routersLomas' : 'routers';
-    const keyMovs = agenciaActual === 'lomas' ? 'movimientosLomas' : 'movimientos';
-    if (!changes[keyRouters] && !changes[keyMovs]) return;
-    refreshDebounced();
   });
 
   actualizarOpcionesFiltro();
@@ -828,7 +828,12 @@ function actualizarOpcionesFiltro() {
 }
 
 async function refresh() {
-  routers = await routerRepo.getAll();
+  const [routersData, movsData] = await Promise.all([
+    routerRepo.getAll(),
+    movRepo.getAll(),
+  ]);
+  routers = routersData;
+  movimientos = movsData;
   // Si el seleccionado ya no está en el filtro actual, limpiar selección
   if (selectedSerial) {
     const still = filteredRouters().some(r => r.serial === selectedSerial);
@@ -837,7 +842,7 @@ async function refresh() {
   renderTabla();
     await renderDetalle();
     renderStock();
-    await renderHistorialRevisiones();
+    renderHistorialRevisiones();
     if (currentFilter !== 'en_revision') {
     selectedMovId = null;
     elHistorialDetalle.hidden = true;
@@ -846,6 +851,8 @@ async function refresh() {
   }
 }
 
+
+const collator = new Intl.Collator('es', { numeric: true, sensitivity: 'base' });
 
 function filteredRouters(): Router[] {
   return routers
@@ -878,63 +885,158 @@ function filteredRouters(): Router[] {
         if (iso > rangoHasta) return false;
       }
       return true;
-    })
-    .sort((a, b) => b.fechaIngreso - a.fechaIngreso);
+    });
 }
 
-function paginatedRouters(): Router[] {
-  const list = filteredRouters();
-  const start = (currentPage - 1) * pageSize;
-  return list.slice(start, start + pageSize);
+function sortRows<T>(rows: T[], cols: TableColumn<T>[], state: SortState): T[] {
+  const column = cols.find(c => c.key === state.key) ?? cols[0];
+  if (!column) return rows;
+
+  const getValue = column.sortValue ?? column.value;
+  const direction = state.dir === 'asc' ? 1 : -1;
+
+  return [...rows].sort((a, b) => {
+    const aValue = getValue(a);
+    const bValue = getValue(b);
+    const aEmpty = aValue == null || aValue === '';
+    const bEmpty = bValue == null || bValue === '';
+
+    // Los valores vacíos quedan siempre al final, sin importar la dirección.
+    if (aEmpty || bEmpty) {
+      if (aEmpty && bEmpty) return 0;
+      return aEmpty ? 1 : -1;
+    }
+
+    if (typeof aValue === 'number' && typeof bValue === 'number') {
+      return (aValue - bValue) * direction;
+    }
+
+    return collator.compare(String(aValue), String(bValue)) * direction;
+  });
+}
+
+function nextSort<T>(state: SortState, column: TableColumn<T>): SortState {
+  if (state.key === column.key) {
+    return { key: column.key, dir: state.dir === 'asc' ? 'desc' : 'asc' };
+  }
+  return { key: column.key, dir: column.defaultDir ?? 'asc' };
+}
+
+function sortStateFor<T>(
+  state: SortState,
+  cols: TableColumn<T>[],
+  fallback: SortState,
+): SortState {
+  return cols.some(c => c.key === state.key) ? state : fallback;
 }
 
 // ── Render ─────────────────────────────────────────────
-type ColDef = { label: string; value: (r: Router) => string; prioridad: 1 | 2 | 3 };
+const COLUMNAS_NUEVO: TableColumn<Router>[] = [
+  { key: 'serial', label: 'Serial', value: r => r.serial, prioridad: 1 },
+  { key: 'tipo', label: 'Tipo', value: r => getTipoLabel(r.tipo), prioridad: 1 },
+  { key: 'fechaIngreso', label: 'Fecha ingreso', value: r => formatDate(r.fechaIngreso), sortValue: r => r.fechaIngreso, prioridad: 2, defaultDir: 'desc' },
+  { key: 'ubicacion', label: 'Ubicación', value: r => getUbicacionLabel(r.ubicacion), sortValue: r => r.ubicacion ?? undefined, prioridad: 2 },
+  { key: 'lote', label: 'Lote', value: r => String(r.lote ?? '—'), sortValue: r => r.lote ?? undefined, prioridad: 3 },
+  { key: 'cliente', label: 'Cliente', value: r => r.clienteActual ?? '—', sortValue: r => r.clienteActual ?? undefined, prioridad: 3 },
+  { key: 'motivo', label: 'Motivo', value: r => r.motivoUso ?? '—', sortValue: r => r.motivoUso ?? undefined, prioridad: 3 },
+  { key: 'tecnologia', label: 'Tecnología', value: r => r.tecnologia ?? '—', sortValue: r => r.tecnologia ?? undefined, prioridad: 3 },
+  { key: 'tecnico', label: 'Técnico', value: r => r.tecnicoActual ?? '—', sortValue: r => r.tecnicoActual ?? undefined, prioridad: 3 },
+];
 
-function getColumnas(): ColDef[] {
+const COLUMNAS_OPTIMO: TableColumn<Router>[] = [
+  { key: 'serial', label: 'Serial', value: r => r.serial, prioridad: 1 },
+  { key: 'tipo', label: 'Tipo', value: r => getTipoLabel(r.tipo), prioridad: 1 },
+  { key: 'fechaIngreso', label: 'Fecha ingreso', value: r => formatDate(r.fechaIngreso), sortValue: r => r.fechaIngreso, prioridad: 2, defaultDir: 'desc' },
+  { key: 'ubicacion', label: 'Ubicación', value: r => getUbicacionLabel(r.ubicacion), sortValue: r => r.ubicacion ?? undefined, prioridad: 2 },
+  { key: 'cliente', label: 'Cliente', value: r => r.clienteActual ?? '—', sortValue: r => r.clienteActual ?? undefined, prioridad: 3 },
+  { key: 'motivo', label: 'Motivo', value: r => r.motivoUso ?? '—', sortValue: r => r.motivoUso ?? undefined, prioridad: 3 },
+  { key: 'tecnologia', label: 'Tecnología', value: r => r.tecnologia ?? '—', sortValue: r => r.tecnologia ?? undefined, prioridad: 3 },
+  { key: 'tecnico', label: 'Técnico', value: r => r.tecnicoActual ?? '—', sortValue: r => r.tecnicoActual ?? undefined, prioridad: 3 },
+];
+
+const COLUMNAS_REVISION: TableColumn<Router>[] = [
+  { key: 'serial', label: 'Serial', value: r => r.serial, prioridad: 1 },
+  { key: 'tipo', label: 'Tipo', value: r => getTipoLabel(r.tipo), prioridad: 1 },
+  { key: 'fechaIngreso', label: 'Fecha ingreso', value: r => formatDate(r.fechaIngreso), sortValue: r => r.fechaIngreso, prioridad: 2, defaultDir: 'desc' },
+  { key: 'motivo', label: 'Motivo', value: r => r.motivoUso ?? '—', sortValue: r => r.motivoUso ?? undefined, prioridad: 2 },
+  { key: 'cliente', label: 'Cliente', value: r => r.clienteActual ?? '—', sortValue: r => r.clienteActual ?? undefined, prioridad: 3 },
+];
+
+const COLUMNAS_HISTORIAL: TableColumn<Movimiento>[] = [
+  { key: 'serial', label: 'Serial', value: m => m.routerSerial, prioridad: 1 },
+  { key: 'tipo', label: 'Tipo', value: m => m.routerTipo ? getTipoLabel(m.routerTipo) : '—', sortValue: m => m.routerTipo ? getTipoLabel(m.routerTipo) : undefined, prioridad: 1 },
+  { key: 'resultado', label: 'Estado', value: m => m.resultado === 'optimo' ? 'Revisado' : 'Merma', prioridad: 1 },
+  { key: 'fechaRevision', label: 'Revisado el', value: m => formatDate(m.fecha), sortValue: m => m.fecha, prioridad: 2, defaultDir: 'desc' },
+  { key: 'fechaRetorno', label: 'Ingresado el', value: m => m.fechaRetorno ? formatDate(m.fechaRetorno) : '—', sortValue: m => m.fechaRetorno, prioridad: 3, defaultDir: 'desc' },
+];
+
+function getColumnas(): TableColumn<Router>[] {
   switch (currentFilter) {
     case 'nuevo':
-      return [
-        { label: 'Serial', value: r => r.serial, prioridad: 1 },
-        { label: 'Tipo', value: r => getTipoLabel(r.tipo), prioridad: 1 },
-        { label: 'Fecha ingreso', value: r => formatDate(r.fechaIngreso), prioridad: 2 },
-        { label: 'Ubicación', value: r => getUbicacionLabel(r.ubicacion), prioridad: 2 },
-        { label: 'Lote', value: r => String(r.lote ?? '—'), prioridad: 3 },
-        { label: 'Cliente', value: r => r.clienteActual ?? '—', prioridad: 3 },
-        { label: 'Motivo', value: r => r.motivoUso ?? '—', prioridad: 3 },
-        { label: 'Tecnología', value: r => r.tecnologia ?? '—', prioridad: 3 },
-        { label: 'Técnico', value: r => r.tecnicoActual ?? '—', prioridad: 3 },
-      ];
+      return COLUMNAS_NUEVO;
     case 'optimo':
-      return [
-        { label: 'Serial', value: r => r.serial, prioridad: 1 },
-        { label: 'Tipo', value: r => getTipoLabel(r.tipo), prioridad: 1 },
-        { label: 'Fecha ingreso', value: r => formatDate(r.fechaIngreso), prioridad: 2 },
-        { label: 'Ubicación', value: r => getUbicacionLabel(r.ubicacion), prioridad: 2 },
-        { label: 'Cliente', value: r => r.clienteActual ?? '—', prioridad: 3 },
-        { label: 'Motivo', value: r => r.motivoUso ?? '—', prioridad: 3 },
-        { label: 'Tecnología', value: r => r.tecnologia ?? '—', prioridad: 3 },
-        { label: 'Técnico', value: r => r.tecnicoActual ?? '—', prioridad: 3 },
-      ];
+      return COLUMNAS_OPTIMO;
     case 'en_revision':
-      return [
-        { label: 'Serial', value: r => r.serial, prioridad: 1 },
-        { label: 'Tipo', value: r => getTipoLabel(r.tipo), prioridad: 1 },
-        { label: 'Fecha ingreso', value: r => formatDate(r.fechaIngreso), prioridad: 2 },
-        { label: 'Motivo', value: r => r.motivoUso ?? '—', prioridad: 2 },
-        { label: 'Cliente', value: r => r.clienteActual ?? '—', prioridad: 3 },
-      ];
+      return COLUMNAS_REVISION;
     default:
       return [];
   }
 }
 
-function renderTablaHead() {
+function crearThOrdenable<T>(
+  column: TableColumn<T>,
+  state: SortState,
+  onSort: (column: TableColumn<T>) => void,
+): HTMLTableCellElement {
+  const th = document.createElement('th');
+  th.classList.add('th-sortable', `col-p${column.prioridad}`);
+
+  const activo = state.key === column.key;
+  th.setAttribute(
+    'aria-sort',
+    activo ? (state.dir === 'asc' ? 'ascending' : 'descending') : 'none',
+  );
+
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'th-sort';
+  btn.classList.toggle('activo', activo);
+  btn.title = `Ordenar por ${column.label}`;
+
+  const label = document.createElement('span');
+  label.className = 'th-sort-label';
+  label.textContent = column.label;
+
+  const indicator = document.createElement('span');
+  indicator.className = 'sort-indicator';
+  indicator.setAttribute('aria-hidden', 'true');
+  indicator.textContent = activo ? (state.dir === 'asc' ? '▲' : '▼') : '↕';
+
+  btn.append(label, indicator);
+  btn.addEventListener('click', () => onSort(column));
+  th.append(btn);
+  return th;
+}
+
+function crearFilaCabecera<T>(
+  cols: TableColumn<T>[],
+  state: SortState,
+  onSort: (column: TableColumn<T>) => void,
+): HTMLTableRowElement {
+  const tr = document.createElement('tr');
+  cols.forEach(c => tr.append(crearThOrdenable(c, state, onSort)));
+  return tr;
+}
+
+function renderTablaHead(cols: TableColumn<Router>[], page: Router[]) {
   const head = document.querySelector<HTMLTableSectionElement>('#tabla-head')!;
-  const cols = getColumnas();
   const puedeSeleccionarMultiple = currentFilter === 'nuevo' && agenciaActual === 'paraiso';
 
-  const tr = document.createElement('tr');
+  const tr = crearFilaCabecera(cols, tablaSort, (column) => {
+    tablaSort = nextSort(tablaSort, column);
+    currentPage = 1;
+    renderTabla();
+  });
 
   if (puedeSeleccionarMultiple) {
     const th = document.createElement('th');
@@ -943,22 +1045,14 @@ function renderTablaHead() {
     cb.type = 'checkbox';
     cb.id = 'check-all';
     th.append(cb);
-    tr.append(th);
+    tr.prepend(th);
   }
-
-  cols.forEach(c => {
-    const th = document.createElement('th');
-    th.textContent = c.label;
-    th.classList.add(`col-p${c.prioridad}`);
-    tr.append(th);
-  });
 
   head.replaceChildren(tr);
 
   const checkAll = document.getElementById('check-all') as HTMLInputElement | null;
   if (checkAll) {
     checkAll.addEventListener('change', () => {
-      const page = paginatedRouters();
       if (checkAll.checked) page.forEach(r => seleccionMultiple.add(r.serial));
       else page.forEach(r => seleccionMultiple.delete(r.serial));
       renderTabla();
@@ -967,13 +1061,19 @@ function renderTablaHead() {
 }
 
 function renderTabla() {
-  renderTablaHead();
+  const cols = getColumnas();
+  const fallbackSort: SortState = { key: 'fechaIngreso', dir: 'desc' };
+  tablaSort = sortStateFor(tablaSort, cols, fallbackSort);
 
-  const list = filteredRouters();
-  const page = paginatedRouters();
+  const list = sortRows(filteredRouters(), cols, tablaSort);
   const total = list.length;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   if (currentPage > totalPages) currentPage = totalPages;
+
+  const start = (currentPage - 1) * pageSize;
+  const page = list.slice(start, start + pageSize);
+
+  renderTablaHead(cols, page);
 
   elContador.textContent = `Mostrando ${page.length} de ${total}`;
   elPagInfo.textContent = String(currentPage);
@@ -981,7 +1081,6 @@ function renderTabla() {
   elPagNext.disabled = currentPage >= totalPages;
 
   const puedeSeleccionarMultiple = currentFilter === 'nuevo' && agenciaActual === 'paraiso';
-  const cols = getColumnas();
 
   elTablaBody.replaceChildren(
     ...page.map(r => {
@@ -1162,51 +1261,47 @@ function renderStock() {
   document.getElementById('stock-total-num')!.textContent = String(total);
 }
 
-async function renderHistorialRevisiones() {
-  const movs = await movRepo.getAll();
-  motivosRetorno.clear();
-  movs
-    .filter(m => m.tipo === 'retorno' && m.motivo)
-    .sort((a, b) => b.fecha - a.fecha)
-    .forEach(m => {
-      if (!motivosRetorno.has(m.routerSerial)) {
-        motivosRetorno.set(m.routerSerial, m.motivo!);
-      }
-    });
-  const revisiones = movs
-    .filter(m => m.tipo === 'revision' || m.tipo === 'merma')
-    .filter(m => histSearch === '' || m.routerSerial.toLowerCase().includes(histSearch))
-    .filter(m => {
-      const f = filtrosHist;
-      if (f.tipo && m.routerTipo && getTipoLabel(m.routerTipo) !== f.tipo) return false;
-      if (f.resultado) {
-        const r = m.resultado === 'optimo' ? 'Revisado' : 'Merma';
-        if (r !== f.resultado) return false;
-      }
-      if (f.fechaRevision) {
-        const d = new Date(m.fecha);
-        const iso = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-        if (iso !== f.fechaRevision) return false;
-      }
-      if (histRangoDesde) {
-        const d = new Date(m.fecha);
-        const iso = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-        if (iso < histRangoDesde) return false;
-      }
-      if (histRangoHasta) {
-        const d = new Date(m.fecha);
-        const iso = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-        if (iso > histRangoHasta) return false;
-      }
-      return true;
-    })
-    .sort((a, b) => b.fecha - a.fecha);
-
+function renderHistorialRevisiones() {
   if (currentFilter !== 'en_revision') {
     elAccHistorial.hidden = true;
     elHistorialDetalle.hidden = true;
     return;
   }
+
+  const fallbackSort: SortState = { key: 'fechaRevision', dir: 'desc' };
+  historialSort = sortStateFor(historialSort, COLUMNAS_HISTORIAL, fallbackSort);
+
+  const revisiones = sortRows(
+    movimientos
+      .filter(m => m.tipo === 'revision' || m.tipo === 'merma')
+      .filter(m => histSearch === '' || m.routerSerial.toLowerCase().includes(histSearch))
+      .filter(m => {
+        const f = filtrosHist;
+        if (f.tipo && m.routerTipo && getTipoLabel(m.routerTipo) !== f.tipo) return false;
+        if (f.resultado) {
+          const r = m.resultado === 'optimo' ? 'Revisado' : 'Merma';
+          if (r !== f.resultado) return false;
+        }
+        if (f.fechaRevision) {
+          const d = new Date(m.fecha);
+          const iso = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+          if (iso !== f.fechaRevision) return false;
+        }
+        if (histRangoDesde) {
+          const d = new Date(m.fecha);
+          const iso = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+          if (iso < histRangoDesde) return false;
+        }
+        if (histRangoHasta) {
+          const d = new Date(m.fecha);
+          const iso = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+          if (iso > histRangoHasta) return false;
+        }
+        return true;
+      }),
+    COLUMNAS_HISTORIAL,
+    historialSort,
+  );
 
   elAccHistorial.hidden = false;
 
@@ -1223,45 +1318,25 @@ async function renderHistorialRevisiones() {
   elHistPagNext.disabled = histPage >= totalPages;
 
   const head = document.querySelector<HTMLTableSectionElement>('#historial-head')!;
-  const colsHist = [
-    { label: 'Serial', prioridad: 1 },
-    { label: 'Tipo', prioridad: 1 },
-    { label: 'Estado', prioridad: 1 },
-    { label: 'Revisado el', prioridad: 2 },
-    { label: 'Ingresado el', prioridad: 3 },
-  ];
-  head.replaceChildren(
-    (() => {
-      const tr = document.createElement('tr');
-      colsHist.forEach(c => {
-        const th = document.createElement('th');
-        th.textContent = c.label;
-        th.classList.add(`col-p${c.prioridad}`);
-        tr.append(th);
-      });
-      return tr;
-    })(),
-  );
+  head.replaceChildren(crearFilaCabecera(COLUMNAS_HISTORIAL, historialSort, (column) => {
+    historialSort = nextSort(historialSort, column);
+    histPage = 1;
+    renderHistorialRevisiones();
+  }));
+
+  const mkTd = (texto: string, prioridad: 1 | 2 | 3) => {
+    const td = document.createElement('td');
+    td.textContent = texto;
+    td.classList.add(`col-p${prioridad}`);
+    return td;
+  };
 
   elHistorialBody.replaceChildren(
     ...page.map(m => {
       const tr = document.createElement('tr');
       if (m.id === selectedMovId) tr.classList.add('selected');
 
-      const mkTd = (texto: string, prioridad: 1 | 2 | 3) => {
-        const td = document.createElement('td');
-        td.textContent = texto;
-        td.classList.add(`col-p${prioridad}`);
-        return td;
-      };
-
-      tr.append(
-        mkTd(m.routerSerial, 1),
-        mkTd(m.routerTipo ? getTipoLabel(m.routerTipo) : '—', 1),
-        mkTd(m.resultado === 'optimo' ? 'Revisado' : 'Merma', 1),
-        mkTd(formatDate(m.fecha), 2),
-        mkTd(m.fechaRetorno ? formatDate(m.fechaRetorno) : '—', 3),
-      );
+      tr.append(...COLUMNAS_HISTORIAL.map(c => mkTd(c.value(m), c.prioridad)));
 
       tr.addEventListener('click', () => {
         selectedMovId = m.id;
@@ -1384,6 +1459,8 @@ async function desasignarTecnico() {
 async function registrarRevision(resultado: 'optimo' | 'merma') {
   if (!selectedSerial) return;
   const detalle = elRevisionDetalle.value.trim() || undefined;
+  const fechaInput = elRevisionFecha.value;
+  const fecha = fechaInput ? new Date(fechaInput + 'T12:00:00').getTime() : Date.now();
   const router = routers.find(r => r.serial === selectedSerial);
   if (!router) return;
 
@@ -1410,6 +1487,7 @@ async function registrarRevision(resultado: 'optimo' | 'merma') {
       resultado,
       detalle,
       nuevoTipo,
+      fecha,
       usuario: usuarioActual,
     });
     selectedSerial = null;

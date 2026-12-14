@@ -227,6 +227,7 @@ export class RouterService {
     resultado: 'optimo' | 'merma';
     detalle?: string;
     nuevoTipo?: TipoRouter;
+    fecha?: number;
     usuario: string;
   }): Promise<Router> {
     const router = await this.routers.getBySerial(params.serial);
@@ -270,6 +271,7 @@ export class RouterService {
       tecnico: tecnicoSnapshot,
       fechaRetorno: ultimoRetorno?.fecha,
       caracteristicaPerdida,
+      fecha: params.fecha ?? Date.now(),
     });
     return router;
   }

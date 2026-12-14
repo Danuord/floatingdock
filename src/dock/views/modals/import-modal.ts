@@ -7,7 +7,7 @@ export function abrirImportModal(
 
   const info = document.createElement('p');
   info.style.cssText = 'font-size:10px;color:#666;margin-bottom:8px;';
-  info.textContent = 'Sube un .xlsx con hojas NUEVOS, OPTIMOS y/o REVISADOS. Los seriales existentes se ignoran.';
+  info.textContent = 'Sube un .xlsx con hojas NUEVOS, OPTIMOS y/o REVISADOS. Los seriales existentes se actualizan y se importan sus movimientos relevantes.';
 
   const input = document.createElement('input');
   input.type = 'file';

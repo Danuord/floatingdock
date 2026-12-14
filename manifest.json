@@ -2,14 +2,13 @@
   "manifest_version": 3,
   "name": "InventarySide",
   "version": "0.1.0",
-  "description": "Dock lateral para gestionar aplicaciones web en ventanas flotantes.",
-  "permissions": ["storage", "tabs", "windows", "sidePanel"],
+  "description": "Administrador de inventario de routers con sincronización en Supabase.",
+  "permissions": ["storage", "windows", "sidePanel"],
   "host_permissions": [
-  "https://script.google.com/*",
-  "https://script.googleusercontent.com/*"
+    "https://jutylxwsrmpjsmuyesfy.supabase.co/*"
   ],
   "action": {
-    "default_title": "Abrir Floating Dock"
+    "default_title": "Abrir InventarySide"
   },
   "side_panel": {
     "default_path": "dock/dock.html"
