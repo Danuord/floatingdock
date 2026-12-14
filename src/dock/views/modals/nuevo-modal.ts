@@ -2,6 +2,7 @@
 import type { TipoRouter } from '../../../domain/entities/router';
 import { abrirModal, campo } from './modal-base';
 import { detectarFabricante } from './fabricante-detector';
+import { abrirScannerModal } from './scanner-modal';
 
 // ── Configuración manual ───────────────────────────────
 // Añade aquí prefijos según necesites. La clave es el
@@ -89,14 +90,7 @@ export function abrirNuevoModal(
     if (detectado) inputFabricante.value = detectado;
   });
 
-  btnScan.addEventListener('click', () => {
-    chrome.windows.create({
-      url: chrome.runtime.getURL('dock/scanner.html'),
-      type: 'popup',
-      width: 400,
-      height: 500,
-    });
-  });
+  btnScan.addEventListener('click', abrirScannerModal);
 
   const onScannerChange = (
     changes: Record<string, chrome.storage.StorageChange>,
