@@ -536,6 +536,22 @@ body {
 }
 .accordion.abierto .accordion-panel { display: block; }
 
+/* Los paneles de detalle se colocan lado a lado cuando hay ancho suficiente. */
+.detalle-paneles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  gap: 8px;
+  margin: 0 14px 8px;
+  align-items: start;
+}
+.detalle-paneles > .accordion {
+  margin: 0;
+  min-width: 0;
+}
+.detalle-paneles:not(:has(> .accordion:not([hidden]))) {
+  display: none;
+}
+
 /* Info del router (grid 2 columnas) */
 .detalle-info {
   display: grid;
