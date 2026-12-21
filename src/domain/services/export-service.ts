@@ -1,7 +1,7 @@
 import * as XLSX from 'xlsx';
 import type { Router, Agencia, TipoRouter } from '../entities/router';
 import type { Movimiento } from '../entities/movimiento';
-import type { ExportTipo } from '../../dock/views/modals/export-modal';
+import type { ExportTipo, FiltroFechasExport } from '../../dock/views/modals/export-modal';
 
 const TIPO_LABEL: Record<TipoRouter, string> = {
   duo: 'Duo',
@@ -37,6 +37,18 @@ function ultimoMov(movs: Movimiento[], serial: string, tipos: string[]): Movimie
     .sort((a, b) => b.fecha - a.fecha)[0];
 }
 
+function enRangoExport(fecha: number | undefined, filtro?: FiltroFechasExport): boolean {
+  if (!filtro?.activo) return true;
+  if (fecha == null) return false;
+
+  const d = new Date(fecha);
+  const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+  if (filtro.desde && iso < filtro.desde) return false;
+  if (filtro.hasta && iso > filtro.hasta) return false;
+  return true;
+}
+
 function serialesEnLomas(routers: Router[]): Set<string> {
   return new Set(
     routers
@@ -61,25 +73,32 @@ function ubicacionParaExportar(
   return '';
 }
 
-function hojaGeneral(routers: Router[]): any[] {
-  return routers.map(r => ({
-    SERIAL: r.serial,
-    LOTE: r.lote ?? '',
-    TIPO: TIPO_LABEL[r.tipo],
-    ESTADO: r.estado === 'salida_externa' ? 'Salida Externa' : r.estado,
-    AGENCIA: AGENCIA_LABEL[r.agencia],
-    UBICACION: r.ubicacion ? UBIC_LABEL[r.ubicacion] : '',
-    MOTIVO_USO: r.motivoUso ?? '',
-    TECNOLOGIA: r.tecnologia ?? '',
-    MES_INGRESO: fmtMes(r.fechaIngreso),
-    CLIENTE_ACTUAL: r.clienteActual ?? '',
-  }));
+function hojaGeneral(routers: Router[], filtro?: FiltroFechasExport): any[] {
+  return routers
+    .filter(r => enRangoExport(r.fechaIngreso, filtro))
+    .map(r => ({
+      SERIAL: r.serial,
+      LOTE: r.lote ?? '',
+      TIPO: TIPO_LABEL[r.tipo],
+      ESTADO: r.estado === 'salida_externa' ? 'Salida Externa' : r.estado,
+      AGENCIA: AGENCIA_LABEL[r.agencia],
+      UBICACION: r.ubicacion ? UBIC_LABEL[r.ubicacion] : '',
+      MOTIVO_USO: r.motivoUso ?? '',
+      TECNOLOGIA: r.tecnologia ?? '',
+      MES_INGRESO: fmtMes(r.fechaIngreso),
+      CLIENTE_ACTUAL: r.clienteActual ?? '',
+    }));
 }
 
-function hojaNuevos(routers: Router[], movs: Movimiento[], agencia: Agencia): any[] {
+function hojaNuevos(
+  routers: Router[],
+  movs: Movimiento[],
+  agencia: Agencia,
+  filtro?: FiltroFechasExport,
+): any[] {
   const serialesLomas = serialesEnLomas(routers);
   return routers
-    .filter(r => r.estado === 'nuevo')
+    .filter(r => r.estado === 'nuevo' && enRangoExport(r.fechaIngreso, filtro))
     .map(r => {
       const reg = ultimoMov(movs, r.serial, ['registro_nuevo']);
       return {
@@ -102,10 +121,15 @@ function hojaNuevos(routers: Router[], movs: Movimiento[], agencia: Agencia): an
     });
 }
 
-function hojaOptimos(routers: Router[], movs: Movimiento[], agencia: Agencia): any[] {
+function hojaOptimos(
+  routers: Router[],
+  movs: Movimiento[],
+  agencia: Agencia,
+  filtro?: FiltroFechasExport,
+): any[] {
   const serialesLomas = serialesEnLomas(routers);
   return routers
-    .filter(r => r.estado === 'optimo')
+    .filter(r => r.estado === 'optimo' && enRangoExport(r.fechaIngreso, filtro))
     .map(r => {
       const retorno = ultimoMov(movs, r.serial, ['retorno']);
       const revision = ultimoMov(movs, r.serial, ['revision']);
@@ -132,8 +156,15 @@ function hojaOptimos(routers: Router[], movs: Movimiento[], agencia: Agencia): a
     });
 }
 
-function hojaRevisados(routers: Router[], movs: Movimiento[]): any[] {
-  const revs = movs.filter(m => m.tipo === 'revision' || m.tipo === 'merma');
+function hojaRevisados(
+  routers: Router[],
+  movs: Movimiento[],
+  filtro?: FiltroFechasExport,
+): any[] {
+  const revs = movs.filter(m =>
+    (m.tipo === 'revision' || m.tipo === 'merma')
+    && enRangoExport(m.fecha, filtro),
+  );
   return revs.map(m => {
     const r = routers.find(x => x.serial === m.routerSerial);
     const retorno = ultimoMov(movs, m.routerSerial, ['retorno']);
@@ -159,9 +190,14 @@ function hojaRevisados(routers: Router[], movs: Movimiento[]): any[] {
   });
 }
 
-function hojaRetorno(movs: Movimiento[]): any[] {
+function hojaRetorno(movs: Movimiento[], filtro?: FiltroFechasExport): any[] {
   return movs
-    .filter(m => m.tipo === 'retorno' && m.destino !== 'segunda')
+    .filter(m =>
+      m.tipo === 'retorno'
+      && m.destino != null
+      && m.destino !== 'segunda'
+      && enRangoExport(m.fecha, filtro),
+    )
     .map(m => ({
       SERIAL: m.routerSerial,
       TIPO: m.routerTipo ? TIPO_LABEL[m.routerTipo] : '',
@@ -175,8 +211,14 @@ function hojaRetorno(movs: Movimiento[]): any[] {
     }));
 }
 
-function hojaMerma(routers: Router[], movs: Movimiento[]): any[] {
-  const mermas = movs.filter(m => m.tipo === 'merma');
+function hojaMerma(
+  routers: Router[],
+  movs: Movimiento[],
+  filtro?: FiltroFechasExport,
+): any[] {
+  const mermas = movs.filter(m =>
+    m.tipo === 'merma' && enRangoExport(m.fecha, filtro),
+  );
   return mermas.map(m => {
     const r = routers.find(x => x.serial === m.routerSerial);
     return {
@@ -193,9 +235,13 @@ function hojaMerma(routers: Router[], movs: Movimiento[]): any[] {
   });
 }
 
-function hojaARevisar(routers: Router[], movs: Movimiento[]): any[] {
+function hojaARevisar(
+  routers: Router[],
+  movs: Movimiento[],
+  filtro?: FiltroFechasExport,
+): any[] {
   return routers
-    .filter(r => r.estado === 'en_revision')
+    .filter(r => r.estado === 'en_revision' && enRangoExport(r.fechaIngreso, filtro))
     .map(r => {
       const retorno = ultimoMov(movs, r.serial, ['retorno']);
       return {
@@ -231,25 +277,29 @@ export function generarExcel(
   routers: Router[],
   movs: Movimiento[],
   agencia: Agencia,
+  filtro?: FiltroFechasExport,
 ): void {
   const wb = XLSX.utils.book_new();
 
   const construcciones: Record<ExportTipo, () => { nombre: string; data: any[] }> = {
-    general: () => ({ nombre: 'General', data: hojaGeneral(routers) }),
-    nuevos: () => ({ nombre: 'Nuevos', data: hojaNuevos(routers, movs, agencia) }),
-    optimos: () => ({ nombre: 'Óptimos', data: hojaOptimos(routers, movs, agencia) }),
-    revisados: () => ({ nombre: 'Revisados', data: hojaRevisados(routers, movs) }),
-    retorno: () => ({ nombre: 'Retorno', data: hojaRetorno(movs) }),
-    merma: () => ({ nombre: 'Merma', data: hojaMerma(routers, movs) }),
+    general: () => ({ nombre: 'General', data: hojaGeneral(routers, filtro) }),
+    nuevos: () => ({ nombre: 'Nuevos', data: hojaNuevos(routers, movs, agencia, filtro) }),
+    optimos: () => ({ nombre: 'Óptimos', data: hojaOptimos(routers, movs, agencia, filtro) }),
+    revisados: () => ({ nombre: 'Historial de revisión', data: hojaRevisados(routers, movs, filtro) }),
+    retorno: () => ({ nombre: 'Retorno', data: hojaRetorno(movs, filtro) }),
+    merma: () => ({ nombre: 'Merma', data: hojaMerma(routers, movs, filtro) }),
     cierre_mes: () => ({ nombre: 'Cierre del mes', data: [] }),
-    a_revisar: () => ({ nombre: 'A revisar', data: hojaARevisar(routers, movs) }),
+    a_revisar: () => ({ nombre: 'A revisar', data: hojaARevisar(routers, movs, filtro) }),
   };
 
   tipos.forEach(t => {
     if (t === 'cierre_mes') {
       // Hoja 1: Nuevos en oficina
       const nuevos = routers.filter(r =>
-        r.estado === 'nuevo' && r.ubicacion === 'oficina' && r.agencia === agencia
+        r.estado === 'nuevo'
+        && r.ubicacion === 'oficina'
+        && r.agencia === agencia
+        && enRangoExport(r.fechaIngreso, filtro)
       );
       const wsNuevos = XLSX.utils.json_to_sheet(nuevos.map(r => ({
         SERIAL: r.serial,
@@ -268,7 +318,10 @@ export function generarExcel(
 
       // Hoja 2: Óptimos en oficina
       const optimos = routers.filter(r =>
-        r.estado === 'optimo' && r.ubicacion === 'oficina' && r.agencia === agencia
+        r.estado === 'optimo'
+        && r.ubicacion === 'oficina'
+        && r.agencia === agencia
+        && enRangoExport(r.fechaIngreso, filtro)
       );
       const wsOptimos = XLSX.utils.json_to_sheet(optimos.map(r => ({
         SERIAL: r.serial,
