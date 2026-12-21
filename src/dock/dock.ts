@@ -1339,9 +1339,14 @@ function renderHistorialRevisiones() {
       tr.append(...COLUMNAS_HISTORIAL.map(c => mkTd(c.value(m), c.prioridad)));
 
       tr.addEventListener('click', () => {
-        selectedMovId = m.id;
-        void renderHistorialRevisiones();
-        renderHistorialDetalle(m);
+        if (selectedMovId === m.id) {
+          selectedMovId = null;
+          elHistorialDetalle.hidden = true;
+        } else {
+          selectedMovId = m.id;
+          renderHistorialDetalle(m);
+        }
+        renderHistorialRevisiones();
       });
       return tr;
     }),
