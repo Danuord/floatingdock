@@ -17,6 +17,7 @@ const AGENCIA_LABEL: Record<Agencia, string> = {
 const UBIC_LABEL: Record<string, string> = {
   oficina: 'Oficina',
   campo: 'Campo',
+  lomas: 'Lomas',
 };
 
 function fmt(ts?: number): Date | string {
@@ -36,6 +37,30 @@ function ultimoMov(movs: Movimiento[], serial: string, tipos: string[]): Movimie
     .sort((a, b) => b.fecha - a.fecha)[0];
 }
 
+function serialesEnLomas(routers: Router[]): Set<string> {
+  return new Set(
+    routers
+      .filter(r => r.agencia === 'lomas')
+      .map(r => r.serial),
+  );
+}
+
+function ubicacionParaExportar(
+  router: Router,
+  agencia: Agencia,
+  serialesLomas: Set<string>,
+): string {
+  if (router.ubicacion) return UBIC_LABEL[router.ubicacion] ?? '';
+  if (
+    agencia === 'paraiso'
+    && router.agencia === 'paraiso'
+    && serialesLomas.has(router.serial)
+  ) {
+    return 'Lomas';
+  }
+  return '';
+}
+
 function hojaGeneral(routers: Router[]): any[] {
   return routers.map(r => ({
     SERIAL: r.serial,
@@ -51,7 +76,8 @@ function hojaGeneral(routers: Router[]): any[] {
   }));
 }
 
-function hojaNuevos(routers: Router[], movs: Movimiento[]): any[] {
+function hojaNuevos(routers: Router[], movs: Movimiento[], agencia: Agencia): any[] {
+  const serialesLomas = serialesEnLomas(routers);
   return routers
     .filter(r => r.estado === 'nuevo')
     .map(r => {
@@ -62,7 +88,7 @@ function hojaNuevos(routers: Router[], movs: Movimiento[]): any[] {
         TIPO: TIPO_LABEL[r.tipo],
         ESTADO: r.estado,
         AGENCIA: AGENCIA_LABEL[r.agencia],
-        UBICACION: r.ubicacion ? UBIC_LABEL[r.ubicacion] : '',
+        UBICACION: ubicacionParaExportar(r, agencia, serialesLomas),
         MOTIVO_USO: r.motivoUso ?? '',
         FABRICANTE: r.fabricante ?? '',
         TECNOLOGIA: r.tecnologia ?? '',
@@ -76,7 +102,8 @@ function hojaNuevos(routers: Router[], movs: Movimiento[]): any[] {
     });
 }
 
-function hojaOptimos(routers: Router[], movs: Movimiento[]): any[] {
+function hojaOptimos(routers: Router[], movs: Movimiento[], agencia: Agencia): any[] {
+  const serialesLomas = serialesEnLomas(routers);
   return routers
     .filter(r => r.estado === 'optimo')
     .map(r => {
@@ -91,7 +118,7 @@ function hojaOptimos(routers: Router[], movs: Movimiento[]): any[] {
         TIPO: TIPO_LABEL[r.tipo],
         ESTADO: r.estado,
         AGENCIA: AGENCIA_LABEL[r.agencia],
-        UBICACION: r.ubicacion ? UBIC_LABEL[r.ubicacion] : '',
+        UBICACION: ubicacionParaExportar(r, agencia, serialesLomas),
         FABRICANTE: r.fabricante ?? '',
         TECNOLOGIA: r.tecnologia ?? '',
         FECHA_REGISTRO: fmt(r.fechaIngreso),
@@ -209,8 +236,8 @@ export function generarExcel(
 
   const construcciones: Record<ExportTipo, () => { nombre: string; data: any[] }> = {
     general: () => ({ nombre: 'General', data: hojaGeneral(routers) }),
-    nuevos: () => ({ nombre: 'Nuevos', data: hojaNuevos(routers, movs) }),
-    optimos: () => ({ nombre: 'Óptimos', data: hojaOptimos(routers, movs) }),
+    nuevos: () => ({ nombre: 'Nuevos', data: hojaNuevos(routers, movs, agencia) }),
+    optimos: () => ({ nombre: 'Óptimos', data: hojaOptimos(routers, movs, agencia) }),
     revisados: () => ({ nombre: 'Revisados', data: hojaRevisados(routers, movs) }),
     retorno: () => ({ nombre: 'Retorno', data: hojaRetorno(movs) }),
     merma: () => ({ nombre: 'Merma', data: hojaMerma(routers, movs) }),
