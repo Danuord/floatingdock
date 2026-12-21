@@ -5,10 +5,8 @@ export type ExportTipo =
   | 'general' | 'nuevos' | 'optimos' | 'revisados' | 'retorno' | 'a_revisar' | 'merma'
   | 'cierre_mes';
 
-export type ModoFiltroExport = 'ninguno' | 'entradas' | 'movimientos';
-
-export interface FiltroExport {
-  modo: ModoFiltroExport;
+export interface FiltroFechasExport {
+  activo: boolean;
   desde: string;
   hasta: string;
 }
@@ -51,7 +49,7 @@ const OPCIONES_EXPORT: OpcionExport[] = [
 
 export function abrirExportModal(
   _agencia: Agencia,
-  onExportar: (tipos: ExportTipo[], filtro: FiltroExport) => Promise<void>,
+  onExportar: (tipos: ExportTipo[], filtro: FiltroFechasExport) => Promise<void>,
 ): void {
   const form = document.createElement('div');
   form.className = 'export-form';
@@ -105,25 +103,22 @@ export function abrirExportModal(
     });
   });
 
-  const filtrosContainer = document.createElement('div');
-  filtrosContainer.className = 'export-filters';
+  const filtroBox = document.createElement('div');
+  filtroBox.className = 'export-date-filter';
 
-  const bloqueEntradas = document.createElement('div');
-  bloqueEntradas.className = 'export-filter-block';
+  const filtroHeader = document.createElement('div');
+  filtroHeader.className = 'export-date-header';
 
-  const headerEntradas = document.createElement('div');
-  headerEntradas.className = 'export-filter-header';
+  const filtroTitle = document.createElement('span');
+  filtroTitle.className = 'export-date-title';
+  filtroTitle.textContent = 'Rango de fechas';
 
-  const tituloEntradas = document.createElement('span');
-  tituloEntradas.className = 'export-filter-title';
-  tituloEntradas.textContent = 'Filtro de entradas';
+  const btnFiltro = document.createElement('button');
+  btnFiltro.type = 'button';
+  btnFiltro.className = 'export-date-toggle';
+  btnFiltro.textContent = 'Activar filtro';
 
-  const btnEntradas = document.createElement('button');
-  btnEntradas.type = 'button';
-  btnEntradas.className = 'export-filter-toggle';
-  btnEntradas.textContent = 'Activar filtro de entradas';
-
-  headerEntradas.append(tituloEntradas, btnEntradas);
+  filtroHeader.append(filtroTitle, btnFiltro);
 
   const inputsRow = document.createElement('div');
   inputsRow.className = 'export-date-inputs';
@@ -147,65 +142,18 @@ export function abrirExportModal(
   const inputDesde = crearCampoFecha('Desde');
   const inputHasta = crearCampoFecha('Hasta');
 
-  bloqueEntradas.append(headerEntradas, inputsRow);
+  filtroBox.append(filtroHeader, inputsRow);
+  form.append(filtroBox);
 
-  const bloqueMovimientos = document.createElement('div');
-  bloqueMovimientos.className = 'export-filter-block';
+  let filtroActivo = false;
 
-  const headerMovimientos = document.createElement('div');
-  headerMovimientos.className = 'export-filter-header';
-
-  const tituloMovimientos = document.createElement('span');
-  tituloMovimientos.className = 'export-filter-title';
-  tituloMovimientos.textContent = 'Filtro de movimientos';
-
-  const btnMovimientos = document.createElement('button');
-  btnMovimientos.type = 'button';
-  btnMovimientos.className = 'export-filter-toggle';
-  btnMovimientos.textContent = 'Activar filtro de movimientos';
-
-  headerMovimientos.append(tituloMovimientos, btnMovimientos);
-
-  const ayudaMovimientos = document.createElement('p');
-  ayudaMovimientos.className = 'export-filter-hint';
-  ayudaMovimientos.textContent = 'Muestra solo routers con técnico o cliente asignado en General, Nuevos y Óptimos.';
-
-  bloqueMovimientos.append(headerMovimientos, ayudaMovimientos);
-
-  filtrosContainer.append(bloqueEntradas, bloqueMovimientos);
-  form.append(filtrosContainer);
-
-  let modoFiltro: ModoFiltroExport = 'ninguno';
-
-  const actualizarFiltrosUI = () => {
-    const entradasActivo = modoFiltro === 'entradas';
-    const movimientosActivo = modoFiltro === 'movimientos';
-
-    btnEntradas.classList.toggle('activo', entradasActivo);
-    btnEntradas.textContent = entradasActivo
-      ? 'Desactivar filtro de entradas'
-      : 'Activar filtro de entradas';
-
-    btnMovimientos.classList.toggle('activo', movimientosActivo);
-    btnMovimientos.textContent = movimientosActivo
-      ? 'Desactivar filtro de movimientos'
-      : 'Activar filtro de movimientos';
-
-    inputDesde.disabled = !entradasActivo;
-    inputHasta.disabled = !entradasActivo;
-  };
-
-  actualizarFiltrosUI();
-
-  btnEntradas.addEventListener('click', () => {
-    modoFiltro = modoFiltro === 'entradas' ? 'ninguno' : 'entradas';
-    actualizarFiltrosUI();
-    if (modoFiltro === 'entradas') inputDesde.focus();
-  });
-
-  btnMovimientos.addEventListener('click', () => {
-    modoFiltro = modoFiltro === 'movimientos' ? 'ninguno' : 'movimientos';
-    actualizarFiltrosUI();
+  btnFiltro.addEventListener('click', () => {
+    filtroActivo = !filtroActivo;
+    btnFiltro.classList.toggle('activo', filtroActivo);
+    btnFiltro.textContent = filtroActivo ? 'Desactivar filtro' : 'Activar filtro';
+    inputDesde.disabled = !filtroActivo;
+    inputHasta.disabled = !filtroActivo;
+    if (filtroActivo) inputDesde.focus();
   });
 
   const cerrar = abrirModal({
@@ -222,9 +170,9 @@ export function abrirExportModal(
         return;
       }
 
-      if (modoFiltro === 'entradas') {
+      if (filtroActivo) {
         if (!inputDesde.value && !inputHasta.value) {
-          alert('Selecciona al menos una fecha para el filtro de entradas');
+          alert('Selecciona al menos una fecha para el filtro');
           return;
         }
         if (inputDesde.value && inputHasta.value && inputDesde.value > inputHasta.value) {
@@ -233,9 +181,9 @@ export function abrirExportModal(
         }
       }
 
-      const filtro: FiltroExport = modoFiltro === 'entradas'
-        ? { modo: 'entradas', desde: inputDesde.value, hasta: inputHasta.value }
-        : { modo: modoFiltro, desde: '', hasta: '' };
+      const filtro: FiltroFechasExport = filtroActivo
+        ? { activo: true, desde: inputDesde.value, hasta: inputHasta.value }
+        : { activo: false, desde: '', hasta: '' };
 
       await onExportar(seleccionados, filtro);
       cerrar();

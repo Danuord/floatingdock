@@ -1062,32 +1062,24 @@ body {
   line-height: 1.3;
   color: var(--text-muted);
 }
-.export-filters {
+.export-date-filter {
   margin-top: 12px;
   padding-top: 10px;
   border-top: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
 }
-.export-filter-block + .export-filter-block {
-  padding-top: 10px;
-  border-top: 1px dashed var(--border);
-}
-.export-filter-header {
+.export-date-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 8px;
-  flex-wrap: wrap;
 }
-.export-filter-title {
+.export-date-title {
   font-size: 11px;
   font-weight: 600;
   color: var(--text);
 }
-.export-filter-toggle {
+.export-date-toggle {
   padding: 4px 8px;
   font-size: 10px;
   font-family: inherit;
@@ -1097,18 +1089,12 @@ body {
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
-.export-filter-toggle:hover { background: var(--primary-light); }
-.export-filter-toggle.activo {
+.export-date-toggle:hover { background: var(--primary-light); }
+.export-date-toggle.activo {
   color: #fff;
   background: var(--primary);
 }
-.export-filter-toggle.activo:hover { background: var(--primary-hover); }
-.export-filter-hint {
-  font-size: 10px;
-  line-height: 1.35;
-  color: var(--text-muted);
-  margin: 0;
-}
+.export-date-toggle.activo:hover { background: var(--primary-hover); }
 .export-date-inputs {
   display: flex;
   gap: 8px;

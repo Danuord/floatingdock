@@ -530,7 +530,7 @@ async function init() {
   elBtnRegistrarRevision.addEventListener('click', () => registrarRevision('optimo'));
   elBtnRegistrarMerma.addEventListener('click', () => registrarRevision('merma'));
   elBtnExportar.addEventListener('click', () => {
-    abrirExportModal(agenciaActual, async (tipos, filtro) => {
+    abrirExportModal(agenciaActual, async (tipos, filtroFechas) => {
       const necesitaAmbas = tipos.some(t =>
         t === 'general' || t === 'nuevos' || t === 'optimos'
       );
@@ -548,7 +548,7 @@ async function init() {
         movsParaExport = [...movsParaExport, ...movsOtra];
       }
 
-      generarExcel(tipos, routersParaExport, movsParaExport, agenciaActual, filtro);
+      generarExcel(tipos, routersParaExport, movsParaExport, agenciaActual, filtroFechas);
     });
   });
 
