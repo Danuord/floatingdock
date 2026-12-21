@@ -5,10 +5,17 @@ export type ExportTipo =
   | 'general' | 'nuevos' | 'optimos' | 'revisados' | 'retorno' | 'a_revisar' | 'merma'
   | 'cierre_mes';
 
-export interface FiltroFechasExport {
-  activo: boolean;
+export type ModoFiltroExport = 'ninguno' | 'entradas' | 'movimientos';
+
+export interface RangoFechasExport {
   desde: string;
   hasta: string;
+}
+
+export interface FiltroExport {
+  modo: ModoFiltroExport;
+  entradas: RangoFechasExport;
+  movimientos: RangoFechasExport;
 }
 
 interface OpcionExport {
@@ -49,7 +56,7 @@ const OPCIONES_EXPORT: OpcionExport[] = [
 
 export function abrirExportModal(
   _agencia: Agencia,
-  onExportar: (tipos: ExportTipo[], filtro: FiltroFechasExport) => Promise<void>,
+  onExportar: (tipos: ExportTipo[], filtro: FiltroExport) => Promise<void>,
 ): void {
   const form = document.createElement('div');
   form.className = 'export-form';
@@ -103,57 +110,88 @@ export function abrirExportModal(
     });
   });
 
-  const filtroBox = document.createElement('div');
-  filtroBox.className = 'export-date-filter';
+  const filtrosContainer = document.createElement('div');
+  filtrosContainer.className = 'export-filters';
 
-  const filtroHeader = document.createElement('div');
-  filtroHeader.className = 'export-date-header';
+  const crearBloqueFiltro = (titulo: string) => {
+    const bloque = document.createElement('div');
+    bloque.className = 'export-filter-block';
 
-  const filtroTitle = document.createElement('span');
-  filtroTitle.className = 'export-date-title';
-  filtroTitle.textContent = 'Rango de fechas';
+    const header = document.createElement('div');
+    header.className = 'export-filter-header';
 
-  const btnFiltro = document.createElement('button');
-  btnFiltro.type = 'button';
-  btnFiltro.className = 'export-date-toggle';
-  btnFiltro.textContent = 'Activar filtro';
+    const title = document.createElement('span');
+    title.className = 'export-filter-title';
+    title.textContent = titulo;
 
-  filtroHeader.append(filtroTitle, btnFiltro);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'export-filter-toggle';
+    btn.textContent = 'Activar';
 
-  const inputsRow = document.createElement('div');
-  inputsRow.className = 'export-date-inputs';
+    header.append(title, btn);
 
-  const crearCampoFecha = (labelText: string): HTMLInputElement => {
-    const field = document.createElement('label');
-    field.className = 'export-date-field';
+    const inputsRow = document.createElement('div');
+    inputsRow.className = 'export-date-inputs';
 
-    const label = document.createElement('span');
-    label.textContent = labelText;
+    const crearCampoFecha = (labelText: string): HTMLInputElement => {
+      const field = document.createElement('label');
+      field.className = 'export-date-field';
 
-    const input = document.createElement('input');
-    input.type = 'date';
-    input.disabled = true;
+      const label = document.createElement('span');
+      label.textContent = labelText;
 
-    field.append(label, input);
-    inputsRow.append(field);
-    return input;
+      const input = document.createElement('input');
+      input.type = 'date';
+      input.disabled = true;
+
+      field.append(label, input);
+      inputsRow.append(field);
+      return input;
+    };
+
+    const desde = crearCampoFecha('Desde');
+    const hasta = crearCampoFecha('Hasta');
+
+    bloque.append(header, inputsRow);
+    filtrosContainer.append(bloque);
+
+    return { bloque, btn, desde, hasta };
   };
 
-  const inputDesde = crearCampoFecha('Desde');
-  const inputHasta = crearCampoFecha('Hasta');
+  const filtroEntradas = crearBloqueFiltro('Filtro de entradas');
+  const filtroMovimientos = crearBloqueFiltro('Filtro de movimientos');
+  form.append(filtrosContainer);
 
-  filtroBox.append(filtroHeader, inputsRow);
-  form.append(filtroBox);
+  let modoFiltro: ModoFiltroExport = 'ninguno';
 
-  let filtroActivo = false;
+  const actualizarFiltrosUI = () => {
+    const entradasActivo = modoFiltro === 'entradas';
+    const movimientosActivo = modoFiltro === 'movimientos';
 
-  btnFiltro.addEventListener('click', () => {
-    filtroActivo = !filtroActivo;
-    btnFiltro.classList.toggle('activo', filtroActivo);
-    btnFiltro.textContent = filtroActivo ? 'Desactivar filtro' : 'Activar filtro';
-    inputDesde.disabled = !filtroActivo;
-    inputHasta.disabled = !filtroActivo;
-    if (filtroActivo) inputDesde.focus();
+    filtroEntradas.btn.classList.toggle('activo', entradasActivo);
+    filtroEntradas.btn.textContent = entradasActivo ? 'Desactivar' : 'Activar';
+    filtroEntradas.desde.disabled = !entradasActivo;
+    filtroEntradas.hasta.disabled = !entradasActivo;
+
+    filtroMovimientos.btn.classList.toggle('activo', movimientosActivo);
+    filtroMovimientos.btn.textContent = movimientosActivo ? 'Desactivar' : 'Activar';
+    filtroMovimientos.desde.disabled = !movimientosActivo;
+    filtroMovimientos.hasta.disabled = !movimientosActivo;
+  };
+
+  actualizarFiltrosUI();
+
+  filtroEntradas.btn.addEventListener('click', () => {
+    modoFiltro = modoFiltro === 'entradas' ? 'ninguno' : 'entradas';
+    actualizarFiltrosUI();
+    if (modoFiltro === 'entradas') filtroEntradas.desde.focus();
+  });
+
+  filtroMovimientos.btn.addEventListener('click', () => {
+    modoFiltro = modoFiltro === 'movimientos' ? 'ninguno' : 'movimientos';
+    actualizarFiltrosUI();
+    if (modoFiltro === 'movimientos') filtroMovimientos.desde.focus();
   });
 
   const cerrar = abrirModal({
@@ -170,20 +208,42 @@ export function abrirExportModal(
         return;
       }
 
-      if (filtroActivo) {
-        if (!inputDesde.value && !inputHasta.value) {
-          alert('Selecciona al menos una fecha para el filtro');
+      if (modoFiltro === 'entradas') {
+        if (!filtroEntradas.desde.value && !filtroEntradas.hasta.value) {
+          alert('Selecciona al menos una fecha para el filtro de entradas');
           return;
         }
-        if (inputDesde.value && inputHasta.value && inputDesde.value > inputHasta.value) {
-          alert('La fecha "Desde" no puede ser mayor que "Hasta".');
+        if (
+          filtroEntradas.desde.value
+          && filtroEntradas.hasta.value
+          && filtroEntradas.desde.value > filtroEntradas.hasta.value
+        ) {
+          alert('En el filtro de entradas, la fecha "Desde" no puede ser mayor que "Hasta".');
           return;
         }
       }
 
-      const filtro: FiltroFechasExport = filtroActivo
-        ? { activo: true, desde: inputDesde.value, hasta: inputHasta.value }
-        : { activo: false, desde: '', hasta: '' };
+      if (
+        modoFiltro === 'movimientos'
+        && filtroMovimientos.desde.value
+        && filtroMovimientos.hasta.value
+        && filtroMovimientos.desde.value > filtroMovimientos.hasta.value
+      ) {
+        alert('En el filtro de movimientos, la fecha "Desde" no puede ser mayor que "Hasta".');
+        return;
+      }
+
+      const filtro: FiltroExport = {
+        modo: modoFiltro,
+        entradas: {
+          desde: filtroEntradas.desde.value,
+          hasta: filtroEntradas.hasta.value,
+        },
+        movimientos: {
+          desde: filtroMovimientos.desde.value,
+          hasta: filtroMovimientos.hasta.value,
+        },
+      };
 
       await onExportar(seleccionados, filtro);
       cerrar();
