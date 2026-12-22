@@ -123,6 +123,7 @@ interface TableColumn<T> {
 
 let routers: Router[] = [];
 let movimientos: Movimiento[] = [];
+let serialesEnLomas = new Set<string>();
 let selectedSerial: string | null = null;
 let currentFilter: EstadoRouter = 'nuevo';
 let currentSearch = '';
@@ -136,6 +137,48 @@ let historialSort: SortState = { key: 'fechaRevision', dir: 'desc' };
 function formatDate(ts: number): string {
   const d = new Date(ts);
   return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+}
+
+function isoFechaLocal(ts: number): string {
+  const d = new Date(ts);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function routerEstaEnLomas(router: Router): boolean {
+  if (agenciaActual === 'lomas') return router.agencia === 'lomas';
+  return router.agencia === 'paraiso' && serialesEnLomas.has(router.serial);
+}
+
+function routerSalioEnFecha(router: Router, fecha: string): boolean {
+  if (typeof router.fechaSalida === 'number' && isoFechaLocal(router.fechaSalida) === fecha) {
+    return true;
+  }
+
+  return movimientos.some(m =>
+    m.routerSerial === router.serial
+    && m.agencia === router.agencia
+    && (m.tipo === 'salida' || m.tipo === 'transferencia_lomas' || m.tipo === 'entrada_lomas')
+    && isoFechaLocal(m.fecha) === fecha,
+  );
+}
+
+function cumpleFiltroUbicacion(router: Router, ubicacion: string): boolean {
+  switch (ubicacion) {
+    case 'Oficina':
+      return router.ubicacion === 'oficina';
+    case 'Campo':
+      return router.ubicacion === 'campo';
+    case 'Campo sin cliente':
+      return (
+        router.ubicacion === 'campo'
+        && Boolean(router.tecnicoActual && router.tecnicoActual.trim())
+        && !(router.clienteActual && router.clienteActual.trim())
+      );
+    case 'Lomas':
+      return routerEstaEnLomas(router);
+    default:
+      return true;
+  }
 }
 
 function getTipoLabel(t: TipoRouter): string {
@@ -410,8 +453,9 @@ async function init() {
       { campo: 'tipo', label: 'Tipo', tipo: 'select', opciones: ['Duo', 'Internet', 'Cable'] },
       { campo: 'tecnico', label: 'Técnico', tipo: 'select', opciones: TECNICOS },
       { campo: 'tecnologia', label: 'Tecnología', tipo: 'select', opciones: ['WiFi 5', 'WiFi 6'] },
-      { campo: 'fechaIngreso', label: 'Fecha ingreso', tipo: 'fecha' },
-      { campo: 'soloOficina', label: 'Solo en oficina', tipo: 'checkbox' },
+      { campo: 'ubicacion', label: 'Ubicación', tipo: 'select', opciones: ['Oficina', 'Lomas', 'Campo', 'Campo sin cliente'] },
+      { campo: 'fechaSalida', label: 'Fecha de salida', tipo: 'fecha' },
+      { campo: 'fechaIngreso', label: 'Fecha de ingreso', tipo: 'fecha' },
     ];
 
     abrirFiltrosModal(campos, filtrosActivos, (nuevos) => {
@@ -441,9 +485,9 @@ async function init() {
     tecnico: 'Técnico',
     agencia: 'Agencia',
     tecnologia: 'Tecnología',
-    fechaIngreso: 'Ingreso',
-    fechaSalida: 'Salida',
-    soloOficina: 'Solo en oficina',
+    ubicacion: 'Ubicación',
+    fechaIngreso: 'Fecha ingreso',
+    fechaSalida: 'Fecha salida',
   };
 
   function actualizarChips() {
@@ -828,12 +872,18 @@ function actualizarOpcionesFiltro() {
 }
 
 async function refresh() {
-  const [routersData, movsData] = await Promise.all([
+  const lomasRequest = agenciaActual === 'paraiso'
+    ? new SupabaseRouterRepository('lomas').getAll()
+    : Promise.resolve<Router[]>([]);
+
+  const [routersData, movsData, routersLomas] = await Promise.all([
     routerRepo.getAll(),
     movRepo.getAll(),
+    lomasRequest,
   ]);
   routers = routersData;
   movimientos = movsData;
+  serialesEnLomas = new Set(routersLomas.map(r => r.serial));
   // Si el seleccionado ya no está en el filtro actual, limpiar selección
   if (selectedSerial) {
     const still = filteredRouters().some(r => r.serial === selectedSerial);
@@ -863,6 +913,7 @@ function filteredRouters(): Router[] {
       if (f.tipo && getTipoLabel(r.tipo) !== f.tipo) return false;
       if (f.tecnico && r.tecnicoActual !== f.tecnico) return false;
       if (f.tecnologia && r.tecnologia !== f.tecnologia) return false;
+      if (f.ubicacion && !cumpleFiltroUbicacion(r, f.ubicacion)) return false;
       if (f.agencia) {
         const ag = r.agencia === 'paraiso' ? 'Paraíso' : 'Lomas';
         if (ag !== f.agencia) return false;
@@ -873,7 +924,7 @@ function filteredRouters(): Router[] {
         const iso = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
         if (iso !== f.fechaIngreso) return false;
       }
-      if (f.soloOficina && r.ubicacion !== 'oficina') return false;
+      if (f.fechaSalida && !routerSalioEnFecha(r, f.fechaSalida)) return false;
       if (rangoDesde) {
         const d = new Date(r.fechaIngreso);
         const iso = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;

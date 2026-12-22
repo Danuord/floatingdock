@@ -1,5 +1,4 @@
 import { abrirModal, campo } from './modal-base';
-import { TECNICOS } from '../../../domain/entities/tecnicos';
 
 export interface FiltrosAplicados {
   lote?: string;
@@ -7,22 +6,21 @@ export interface FiltrosAplicados {
   tecnico?: string;
   agencia?: string;
   tecnologia?: string;
+  ubicacion?: string;
   fechaIngreso?: string;
   fechaSalida?: string;
   fechaRevision?: string;
   resultado?: string;
-  soloOficina?: boolean;
 }
 
 export type CampoFiltro =
-  | 'lote' | 'tipo' | 'tecnico' | 'agencia' | 'tecnologia'
-  | 'fechaIngreso' | 'fechaSalida' | 'fechaRevision' | 'resultado'
-  | 'soloOficina';
+  | 'lote' | 'tipo' | 'tecnico' | 'agencia' | 'tecnologia' | 'ubicacion'
+  | 'fechaIngreso' | 'fechaSalida' | 'fechaRevision' | 'resultado';
 
 export interface OpcionFiltro {
   campo: CampoFiltro;
   label: string;
-  tipo: 'texto' | 'select' | 'fecha' | 'checkbox';
+  tipo: 'texto' | 'select' | 'fecha';
   opciones?: string[];
 }
 
@@ -32,22 +30,10 @@ export function abrirFiltrosModal(
   onAplicar: (filtros: FiltrosAplicados) => void,
 ): void {
   const form = document.createElement('div');
+  form.className = 'filtros-form';
   const inputs: Partial<Record<CampoFiltro, HTMLInputElement | HTMLSelectElement>> = {};
 
   campos.forEach(c => {
-    // Caso especial: checkbox
-    if (c.tipo === 'checkbox') {
-      const wrapper = document.createElement('label');
-      wrapper.style.cssText = 'display:flex;align-items:center;gap:8px;padding:6px 0;font-size:12px;cursor:pointer;';
-      const cb = document.createElement('input');
-      cb.type = 'checkbox';
-      cb.checked = !!actuales[c.campo];
-      wrapper.append(cb, document.createTextNode(c.label));
-      inputs[c.campo] = cb;
-      form.append(wrapper);
-      return;
-    }
-
     let input: HTMLInputElement | HTMLSelectElement;
 
     if (c.tipo === 'select') {
@@ -71,7 +57,7 @@ export function abrirFiltrosModal(
     form.append(campo(c.label, input));
   });
 
-    const cerrar = abrirModal({
+  const cerrar = abrirModal({
     titulo: 'Filtros',
     contenido: form,
     textoAceptar: 'Aplicar',
@@ -80,12 +66,8 @@ export function abrirFiltrosModal(
     onAceptar: () => {
       const nuevos: FiltrosAplicados = {};
       Object.entries(inputs).forEach(([k, el]) => {
-        if ((el as HTMLInputElement).type === 'checkbox') {
-          if ((el as HTMLInputElement).checked) (nuevos as any)[k] = true;
-        } else {
-          const v = (el as HTMLInputElement).value.trim();
-          if (v) (nuevos as any)[k] = v;
-        }
+        const v = (el as HTMLInputElement).value.trim();
+        if (v) (nuevos as any)[k] = v;
       });
       onAplicar(nuevos);
       cerrar();
