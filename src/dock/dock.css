@@ -542,11 +542,14 @@ body {
   grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
   gap: 8px;
   margin: 0 14px 8px;
-  align-items: start;
+  align-items: stretch;
 }
 .detalle-paneles > .accordion {
   margin: 0;
   min-width: 0;
+}
+.detalle-paneles > .accordion:not(.abierto) {
+  align-self: start;
 }
 .detalle-paneles:not(:has(> .accordion:not([hidden]))) {
   display: none;
@@ -608,7 +611,7 @@ body {
   display: flex;
   align-items: stretch;
   gap: 8px;
-  margin-top: 10px;
+  margin: 0 14px 8px;
 }
 .acciones-cliente .link-btn {
   flex: 1 1 0;
