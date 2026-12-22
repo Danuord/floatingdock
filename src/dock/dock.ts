@@ -1272,21 +1272,19 @@ async function renderDetalle() {
     ${currentFilter === 'en_revision' ? `<div style="grid-column: 1 / -1;"><strong>Motivo:</strong> ${router.motivoUso ?? '—'}</div>` : ''}
   `;
 
-  const tieneSalida = movimientos.some(
-    m => m.routerSerial === router.serial && m.tipo === 'salida',
-  );
-  const tieneCliente = Boolean(router.clienteActual);
+  const tieneTecnico = Boolean(router.tecnicoActual && router.tecnicoActual.trim());
+  const tieneCliente = Boolean(router.clienteActual && router.clienteActual.trim());
 
   const puedeAsignarCliente =
     router.estado !== 'en_revision'
     && router.ubicacion === 'campo'
-    && tieneSalida
+    && tieneTecnico
     && !tieneCliente;
 
   elBtnAsignarCliente.hidden = !puedeAsignarCliente;
-  elFormDesasignar.hidden = router.ubicacion !== 'campo' || !!router.clienteActual;
+  elFormDesasignar.hidden = router.ubicacion !== 'campo' || tieneCliente;
   elAccInfo.hidden = false;
-  elAccSalida.hidden = false;
+  elAccSalida.hidden = true;
 
   const esLomas = agenciaActual === 'lomas';
   const enOficina = router.ubicacion === 'oficina';
@@ -1308,13 +1306,15 @@ async function renderDetalle() {
 
   if (router.estado === 'en_revision') {
     elAccSalida.hidden = true;
+    elFormSalida.hidden = true;
     elFormRevision.hidden = false;
     elRevisionSerial.value = router.serial;
     elRevisionDetalle.value = '';
     setToday(elRevisionFecha);
   } else {
-    elAccSalida.hidden = tieneCliente;
-    elFormSalida.hidden = tieneCliente;
+    const puedeRegistrarSalida = router.ubicacion === 'oficina' && !tieneCliente;
+    elAccSalida.hidden = !puedeRegistrarSalida;
+    elFormSalida.hidden = !puedeRegistrarSalida;
     elFormRevision.hidden = true;
     elSalidaSerial.value = router.serial;
     setToday(elSalidaFecha);
