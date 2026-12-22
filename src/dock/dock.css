@@ -41,6 +41,7 @@
   --success: #22C55E;
   --warning: #F59E0B;
   --danger: #EF4444;
+  --danger-hover: #DC2626;
 
   --radius: 6px;
   --radius-sm: 4px;
@@ -442,16 +443,17 @@ body {
 }
 .stock-lista {
   display: flex;
-  flex-direction: column;
-  gap: 12px;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 22px;
   flex: 1;
 }
 
 .stock-item {
-  display: grid;
-  grid-template-columns: 14px auto 1fr auto;
+  display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   font-size: 10px;
 }
 .stock-item .nombre {
@@ -625,16 +627,20 @@ body {
 .link-btn[hidden] { display: none !important; }
 
 .acciones-cliente {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: stretch;
   gap: 8px;
   margin: 0 14px 8px;
 }
 .acciones-cliente .link-btn {
-  flex: 1 1 0;
-  width: auto;
+  width: 100%;
   margin-top: 0;
 }
+.acciones-cliente > #btn-asignar-cliente { grid-column: 1; }
+.acciones-cliente > #form-desasignar { grid-column: 2; }
+.acciones-cliente:has(> #btn-asignar-cliente[hidden]) > #form-desasignar { grid-column: 1 / -1; }
+.acciones-cliente:has(> #form-desasignar[hidden]) > #btn-asignar-cliente { grid-column: 1 / -1; }
 .acciones-cliente:not(:has(> :not([hidden]))) {
   display: none;
 }
@@ -771,7 +777,7 @@ body {
 }
 
 #form-desasignar {
-  flex: 1 1 0;
+  width: 100%;
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -792,18 +798,18 @@ body {
 }
 #form-desasignar button {
   width: 100%;
-  padding: 7px;
+  padding: 8px;
   font-size: 11px;
   font-weight: 600;
-  background: var(--surface);
-  color: var(--danger);
-  border: 1px solid var(--danger);
+  background: var(--danger);
+  color: #fff;
+  border: none;
   border-radius: var(--radius-sm);
   cursor: pointer;
   font-family: inherit;
 }
 #form-desasignar button:hover {
-  background: var(--danger);
+  background: var(--danger-hover);
   color: #fff;
 }
 
