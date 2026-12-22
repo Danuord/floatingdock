@@ -536,6 +536,16 @@ body {
 }
 .accordion.abierto .accordion-panel { display: block; }
 
+#acc-info.abierto {
+  display: flex;
+  flex-direction: column;
+}
+#acc-info.abierto .accordion-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
 /* Los paneles de detalle se colocan lado a lado cuando hay ancho suficiente. */
 .detalle-paneles {
   display: grid;
@@ -562,6 +572,13 @@ body {
   gap: 8px 14px;
   font-size: 10px;
   padding-top: 10px;
+}
+#acc-info .detalle-info {
+  flex: 1;
+  align-content: stretch;
+  gap: 10px 16px;
+  padding-top: 12px;
+  font-size: 11px;
 }
 .detalle-info > div {
   line-height: 1.4;

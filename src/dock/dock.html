@@ -122,7 +122,7 @@
       <div class="accordion-panel">
         <div class="form-salida">
           <div class="form-grid-2">
-            <div class="field full">
+            <div class="field">
               <label>Serial</label>
               <input id="salida-serial" type="text" readonly />
             </div>
@@ -131,10 +131,6 @@
               <input id="salida-fecha" type="date" />
             </div>
             <div class="field">
-              <label>Técnico</label>
-              <select id="salida-tecnico"></select>
-            </div>
-            <div class="field full">
               <label>Motivo</label>
               <select id="salida-motivo">
                 <option value="Instalación">Instalación</option>
@@ -143,6 +139,10 @@
                 <option value="Reconexión">Reconexión</option>
                 <option value="Lomas">Lomas</option>
               </select>
+            </div>
+            <div class="field">
+              <label>Técnico</label>
+              <select id="salida-tecnico"></select>
             </div>
           </div>
           <button id="btn-devolver-paraiso" type="button" class="btn-devolver" hidden>Devolución a Paraíso</button>
