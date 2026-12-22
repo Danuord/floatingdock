@@ -104,15 +104,19 @@
         <div id="detalle-info" class="detalle-info">
           <div><strong>Serial:</strong> —</div>
           <div><strong>Técnico:</strong> —</div>
-          <div><strong>Fabricante:</strong> —</div>
-          <div><strong>Cliente:</strong> —</div>
           <div><strong>Fecha de ingreso:</strong> —</div>
+          <div><strong>Cliente:</strong> —</div>
           <div><strong>Tipo:</strong> —</div>
           <div><strong>Ubicación:</strong> —</div>
           <div><strong>Agencia:</strong> —</div>
           <div><strong>Tecnología:</strong> —</div>
         </div>
-        <button id="btn-asignar-cliente" type="button" class="link-btn">Asignar cliente</button>
+        <div class="acciones-cliente">
+          <button id="btn-asignar-cliente" type="button" class="link-btn">Asignar cliente</button>
+          <div id="form-desasignar" class="form-salida" hidden>
+            <button id="btn-desasignar" type="button">Desasignar técnico</button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -153,10 +157,6 @@
       </div>
     </div>
 
-    </div>
-
-    <div id="form-desasignar" class="form-salida" hidden>
-      <button id="btn-desasignar" type="button">Desasignar técnico</button>
     </div>
 
     <div id="detalle-revision" class="form-revision accordion" hidden>

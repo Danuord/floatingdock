@@ -162,6 +162,23 @@ function routerSalioEnFecha(router: Router, fecha: string): boolean {
   );
 }
 
+function fechaSalidaRouter(router: Router): number | undefined {
+  if (typeof router.fechaSalida === 'number') return router.fechaSalida;
+
+  let ultima: number | undefined;
+  for (const m of movimientos) {
+    if (
+      m.routerSerial === router.serial
+      && m.agencia === router.agencia
+      && (m.tipo === 'salida' || m.tipo === 'transferencia_lomas' || m.tipo === 'entrada_lomas')
+      && (ultima == null || m.fecha > ultima)
+    ) {
+      ultima = m.fecha;
+    }
+  }
+  return ultima;
+}
+
 function cumpleFiltroUbicacion(router: Router, ubicacion: string): boolean {
   switch (ubicacion) {
     case 'Oficina':
@@ -1216,11 +1233,11 @@ async function renderDetalle() {
     elDetalleInfo.innerHTML = `
       <div><strong>Serial:</strong> —</div>
       <div><strong>Técnico:</strong> —</div>
-      <div><strong>Fabricante:</strong> —</div>
-      <div><strong>Cliente:</strong> —</div>
       <div><strong>Fecha de ingreso:</strong> —</div>
+      <div><strong>Cliente:</strong> —</div>
       <div><strong>Tipo:</strong> —</div>
-      <div><strong>Agregado por:</strong> —</div>
+      <div><strong>Ubicación:</strong> —</div>
+      <div><strong>Agencia:</strong> —</div>
       <div><strong>Tecnología:</strong> —</div>
     `;
     elFormSalida.hidden = true;
@@ -1233,12 +1250,19 @@ async function renderDetalle() {
     return;
   }
 
+  const mostrarFechaSalida = router.ubicacion === 'campo'
+    || (agenciaActual === 'paraiso' && routerEstaEnLomas(router));
+  const fechaSalida = fechaSalidaRouter(router);
+  const fechaSalidaInfo = mostrarFechaSalida
+    ? `<div><strong>Fecha de salida:</strong> ${fechaSalida != null ? formatDate(fechaSalida) : '—'}</div>`
+    : '';
+
   elDetalleInfo.innerHTML = `
     <div><strong>Serial:</strong> ${router.serial} <button class="btn-copy" data-copy="${router.serial}" title="Copiar serial"><svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg></button></div>
     <div><strong>Técnico:</strong> ${router.tecnicoActual ?? '—'}</div>
-    <div><strong>Fabricante:</strong> ${router.fabricante ?? '—'}</div>
-    <div><strong>Cliente:</strong> ${router.clienteActual ?? '—'}</div>
     <div><strong>Fecha de ingreso:</strong> ${formatDate(router.fechaIngreso)}</div>
+    <div><strong>Cliente:</strong> ${router.clienteActual ?? '—'}</div>
+    ${fechaSalidaInfo}
     <div><strong>Tipo:</strong> ${getTipoLabel(router.tipo)}</div>
     <div><strong>Ubicación:</strong> ${getUbicacionLabel(router.ubicacion)}</div>
     <div><strong>Agencia:</strong> ${router.agencia === 'paraiso' ? 'Paraíso' : 'Lomas'}</div>

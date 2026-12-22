@@ -604,6 +604,21 @@ body {
 .link-btn:hover { background: var(--primary-hover); }
 .link-btn[hidden] { display: none !important; }
 
+.acciones-cliente {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  margin-top: 10px;
+}
+.acciones-cliente .link-btn {
+  flex: 1 1 0;
+  width: auto;
+  margin-top: 0;
+}
+.acciones-cliente:not(:has(> :not([hidden]))) {
+  display: none;
+}
+
 /* ── 10. Formularios ──────────────────────────────────── */
 .form-salida h4, .form-revision h4 {
   font-size: 11px;
@@ -736,12 +751,13 @@ body {
 }
 
 #form-desasignar {
-  margin: 0 14px 8px;
-  padding: 10px 12px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  flex-shrink: 0;
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 0;
 }
 #form-desasignar[hidden] { display: none !important; }
 #form-desasignar h4 {
