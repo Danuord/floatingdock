@@ -14,6 +14,7 @@ import { abrirExportModal } from './views/modals/export-modal';
 import { generarExcel } from '../domain/services/export-service';
 import { abrirFiltrosModal, type FiltrosAplicados, type OpcionFiltro } from './views/modals/filter-modal';
 import { abrirImportModal } from './views/modals/import-modal';
+import { inicializarApariencia } from './views/modals/apariencia-modal';
 import { loginSupabase, cambiarPinSupabase, getUsuariosActivos } from '../infrastructure/storage/supabase-usuario-repository';
 import { supabase } from '../infrastructure/storage/supabase-client';
 (window as any).supabase = supabase;
@@ -279,6 +280,7 @@ const elAccHistorial = document.querySelector<HTMLDivElement>('#acc-historial')!
 
 // ── Inicialización ─────────────────────────────────────
 async function init() {
+  await inicializarApariencia();
   // 1. Verificar sesión
   const sesion = await getSesionValida();
   if (!sesion) {
