@@ -90,6 +90,7 @@ export class RouterService {
 
     const nuevoEstado: EstadoRouter =
       params.destino === 'optimo' ? 'optimo' : 'en_revision';
+    const quedaDisponible = params.destino === 'optimo';
 
     const routerLomasRepo = this.getRouterRepo('lomas');
     const movLomasRepo = this.getMovRepo('lomas');
@@ -99,10 +100,10 @@ export class RouterService {
     if (router) {
       router.estado = nuevoEstado;
       router.ubicacion = 'oficina';
-      router.clienteActual = params.cliente ?? undefined;
-      router.tecnicoActual = params.tecnico ?? undefined;
+      router.clienteActual = quedaDisponible ? undefined : params.cliente ?? undefined;
+      router.tecnicoActual = quedaDisponible ? undefined : params.tecnico ?? undefined;
       router.agencia = params.agencia;
-      router.motivoUso = params.motivo;
+      router.motivoUso = quedaDisponible ? undefined : params.motivo;
       if (params.fabricante) router.fabricante = params.fabricante;
       router.actualizadoEn = ahora;
     } else {
@@ -114,9 +115,9 @@ export class RouterService {
         ubicacion: 'oficina',
         agencia: params.agencia,
         fabricante: params.fabricante,
-        clienteActual: params.cliente ?? undefined,
-        tecnicoActual: params.tecnico ?? undefined,
-        motivoUso: params.motivo,
+        clienteActual: quedaDisponible ? undefined : params.cliente ?? undefined,
+        tecnicoActual: quedaDisponible ? undefined : params.tecnico ?? undefined,
+        motivoUso: quedaDisponible ? undefined : params.motivo,
         fechaIngreso: ahora,
         creadoEn: ahora,
         actualizadoEn: ahora,
